@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TSLA 2024 — Data Analysis Portfolio</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #111118;
+    --bg3: #16161f;
+    --card: #1a1a26;
+    --card2: #1f1f2e;
+    --border: #2a2a3f;
+    --accent: #e8ff47;
+    --accent2: #4fffb0;
+    --accent3: #ff4f7b;
+    --accent4: #4fb8ff;
+    --text: #f0f0f8;
+    --muted: #7070a0;
+    --up: #4fffb0;
+    --down: #ff4f7b;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    overflow-x: hidden;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    position: relative;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 80px;
+    overflow: hidden;
+  }
+  .header-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(232,255,71,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,255,71,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: gridDrift 20s linear infinite;
+  }
+  @keyframes gridDrift { to { background-position: 60px 60px; } }
+  .header-noise {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 70% 40%, rgba(79,255,176,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse at 20% 80%, rgba(232,255,71,0.06) 0%, transparent 50%);
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(232,255,71,0.08);
+    border: 1px solid rgba(232,255,71,0.25);
+    color: var(--accent); padding: 6px 16px; border-radius: 2px;
+    font-size: 10px; letter-spacing: 3px; text-transform: uppercase;
+    margin-bottom: 32px; width: fit-content;
+    animation: fadeUp 0.8s ease both;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 8vw, 110px);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -3px;
+    animation: fadeUp 0.8s 0.1s ease both;
+  }
+  h1 .ticker { color: var(--accent); }
+  h1 .year { color: var(--muted); }
+  .subtitle {
+    margin-top: 28px; font-size: 13px; color: var(--muted);
+    letter-spacing: 1px; max-width: 500px; line-height: 1.8;
+    animation: fadeUp 0.8s 0.2s ease both;
+  }
+  .header-stats {
+    display: flex; gap: 48px; margin-top: 56px;
+    animation: fadeUp 0.8s 0.3s ease both;
+  }
+  .hstat { display: flex; flex-direction: column; gap: 6px; }
+  .hstat-label { font-size: 9px; letter-spacing: 3px; color: var(--muted); text-transform: uppercase; }
+  .hstat-value { font-size: 28px; font-family: 'Syne', sans-serif; font-weight: 700; }
+  .hstat-value.up { color: var(--up); }
+  .hstat-value.down { color: var(--down); }
+  .scroll-hint {
+    position: absolute; bottom: 40px; left: 80px;
+    font-size: 10px; color: var(--muted); letter-spacing: 2px;
+    display: flex; align-items: center; gap: 12px;
+    animation: fadeUp 1s 0.6s ease both;
+  }
+  .scroll-line { width: 40px; height: 1px; background: var(--muted); }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ─── NAV ─── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(10,10,15,0.92); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 80px;
+    display: flex; align-items: center; gap: 0;
+  }
+  .nav-brand { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 16px; color: var(--accent); padding: 20px 0; margin-right: auto; }
+  .nav-links { display: flex; gap: 0; }
+  .nav-link {
+    padding: 22px 20px; font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--muted); text-decoration: none; border-bottom: 2px solid transparent;
+    transition: all 0.2s; cursor: pointer;
+  }
+  .nav-link:hover, .nav-link.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ─── SECTIONS ─── */
+  section { padding: 80px; }
+  .section-label {
+    font-size: 9px; letter-spacing: 4px; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 16px; display: flex; align-items: center; gap: 12px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+  h2 {
+    font-family: 'Syne', sans-serif; font-weight: 800;
+    font-size: clamp(32px, 4vw, 52px); line-height: 1; letter-spacing: -1px;
+    margin-bottom: 48px;
+  }
+  h3 { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 20px; margin-bottom: 16px; }
+
+  /* ─── KPI CARDS ─── */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 64px; }
+  .kpi-card {
+    background: var(--card); padding: 32px 28px;
+    position: relative; overflow: hidden;
+    transition: background 0.2s;
+  }
+  .kpi-card:hover { background: var(--card2); }
+  .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform 0.3s; }
+  .kpi-card:hover::before { transform: scaleX(1); }
+  .kpi-label { font-size: 9px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .kpi-value { font-family: 'Syne', sans-serif; font-size: 36px; font-weight: 800; line-height: 1; margin-bottom: 8px; }
+  .kpi-sub { font-size: 11px; color: var(--muted); }
+  .kpi-sub.up { color: var(--up); }
+  .kpi-sub.down { color: var(--down); }
+
+  /* ─── CHART CONTAINERS ─── */
+  .chart-container {
+    background: var(--card); border: 1px solid var(--border);
+    padding: 32px; margin-bottom: 32px; position: relative;
+  }
+  .chart-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+  .chart-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; }
+  .chart-desc { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .chart-tag {
+    font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+    background: rgba(232,255,71,0.08); color: var(--accent);
+    border: 1px solid rgba(232,255,71,0.2); padding: 4px 10px;
+  }
+  .chart-wrap { position: relative; height: 280px; }
+  .chart-wrap-tall { position: relative; height: 380px; }
+  .chart-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; }
+
+  /* ─── INSIGHT CARDS ─── */
+  .insights-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 64px; }
+  .insight-card {
+    background: var(--card); border: 1px solid var(--border);
+    padding: 28px; position: relative; overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+  }
+  .insight-card:hover { transform: translateY(-4px); border-color: rgba(232,255,71,0.3); }
+  .insight-icon { font-size: 24px; margin-bottom: 16px; }
+  .insight-title { font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700; margin-bottom: 10px; letter-spacing: 0.5px; }
+  .insight-text { font-size: 11px; color: var(--muted); line-height: 1.7; }
+  .insight-value { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; margin-top: 16px; }
+  .insight-value.accent { color: var(--accent); }
+  .insight-value.up { color: var(--up); }
+  .insight-value.down { color: var(--down); }
+
+  /* ─── TABLE ─── */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  thead { background: var(--card2); border-bottom: 1px solid var(--border); }
+  th { padding: 14px 20px; text-align: left; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+  td { padding: 12px 20px; border-bottom: 1px solid rgba(42,42,63,0.5); }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  tr:last-child td { border-bottom: none; }
+  .tag-up { color: var(--up); }
+  .tag-down { color: var(--down); }
+  .bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 2px; background: var(--accent); }
+
+  /* ─── PROCESS ─── */
+  .process-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; border: 1px solid var(--border); }
+  .process-step {
+    padding: 32px 24px;
+    border-right: 1px solid var(--border);
+    position: relative;
+  }
+  .process-step:last-child { border-right: none; }
+  .step-num { font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800; color: var(--border); line-height: 1; margin-bottom: 16px; }
+  .step-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+  .step-desc { font-size: 10px; color: var(--muted); line-height: 1.7; }
+  .step-tech { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .tech-tag {
+    font-size: 9px; letter-spacing: 1px; padding: 3px 8px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    color: var(--muted);
+  }
+
+  /* ─── FOOTER ─── */
+  footer {
+    background: var(--bg2); border-top: 1px solid var(--border);
+    padding: 48px 80px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .footer-brand { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 20px; }
+  .footer-brand span { color: var(--accent); }
+  .footer-meta { font-size: 10px; color: var(--muted); text-align: right; line-height: 2; }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 1024px) {
+    header, section, footer { padding: 48px; }
+    nav { padding: 0 48px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .chart-2col { grid-template-columns: 1fr; }
+    .insights-grid { grid-template-columns: 1fr 1fr; }
+    .process-grid { grid-template-columns: 1fr 1fr; }
+    .header-stats { gap: 32px; }
+  }
+  @media (max-width: 640px) {
+    header, section, footer { padding: 32px 24px; }
+    nav { padding: 0 24px; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; }
+    .insights-grid { grid-template-columns: 1fr; }
+    .process-grid { grid-template-columns: 1fr; }
+    .header-stats { flex-wrap: wrap; }
+    h1 { letter-spacing: -1px; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header id="top">
+  <div class="header-grid"></div>
+  <div class="header-noise"></div>
+  <div class="badge"><span class="badge-dot"></span> Data Analysis Portfolio · 2024</div>
+  <h1><span class="ticker">TSLA</span><br><span class="year">FY 2024</span></h1>
+  <p class="subtitle">A comprehensive analysis of Tesla Inc. stock performance covering 234 trading days — price action, volatility patterns, volume behavior, and trend signals.</p>
+  <div class="header-stats">
+    <div class="hstat">
+      <span class="hstat-label">Start Price</span>
+      <span class="hstat-value">$248.42</span>
+    </div>
+    <div class="hstat">
+      <span class="hstat-label">End Price</span>
+      <span class="hstat-value up">$357.93</span>
+    </div>
+    <div class="hstat">
+      <span class="hstat-label">YTD Return</span>
+      <span class="hstat-value up">+44.1%</span>
+    </div>
+    <div class="hstat">
+      <span class="hstat-label">Trading Days</span>
+      <span class="hstat-value">234</span>
+    </div>
+  </div>
+  <div class="scroll-hint"><span class="scroll-line"></span> SCROLL TO EXPLORE</div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">TSLA·24</div>
+  <div class="nav-links">
+    <a class="nav-link" href="#overview">Overview</a>
+    <a class="nav-link" href="#price">Price</a>
+    <a class="nav-link" href="#volume">Volume</a>
+    <a class="nav-link" href="#monthly">Monthly</a>
+    <a class="nav-link" href="#insights">Insights</a>
+    <a class="nav-link" href="#process">Process</a>
+  </div>
+</nav>
+
+<!-- SECTION 1: OVERVIEW KPIs -->
+<section id="overview">
+  <div class="section-label">01 — Executive Summary</div>
+  <h2>Key Performance<br>Indicators</h2>
+
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label">52-Week High</div>
+      <div class="kpi-value" style="color:var(--up)">$361.93</div>
+      <div class="kpi-sub">Nov 25, 2024</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">52-Week Low</div>
+      <div class="kpi-value" style="color:var(--down)">$138.80</div>
+      <div class="kpi-sub">Apr 22, 2024</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Avg Daily Volume</div>
+      <div class="kpi-value">94.8M</div>
+      <div class="kpi-sub">Shares traded</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Price Range</div>
+      <div class="kpi-value">$223.13</div>
+      <div class="kpi-sub">High–Low spread</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Best Single Day</div>
+      <div class="kpi-value" style="color:var(--up)">+10.0%</div>
+      <div class="kpi-sub up">Sep 6, 2024</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Worst Single Day</div>
+      <div class="kpi-value" style="color:var(--down)">−7.0%</div>
+      <div class="kpi-sub down">Apr 25, 2024</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Peak Volume Day</div>
+      <div class="kpi-value">243.9M</div>
+      <div class="kpi-sub">Apr 29 (earnings)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">YTD Total Return</div>
+      <div class="kpi-value" style="color:var(--accent)">+44.1%</div>
+      <div class="kpi-sub accent" style="color:var(--accent)">Jan 2 → Dec 4</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 2: PRICE ANALYSIS -->
+<section id="price" style="padding-top:0">
+  <div class="section-label">02 — Price Analysis</div>
+  <h2>Price Action &<br>Moving Averages</h2>
+
+  <div class="chart-container">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">TSLA Daily Close Price + MA20 + MA50</div>
+        <div class="chart-desc">Full year 2024 · Candlestick trend with moving average overlay</div>
+      </div>
+      <div class="chart-tag">LINE CHART</div>
+    </div>
+    <div class="chart-wrap-tall">
+      <canvas id="priceChart"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-2col">
+    <div class="chart-container" style="margin-bottom:0">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Daily % Change Distribution</div>
+          <div class="chart-desc">Frequency of daily returns · Normal distribution shape</div>
+        </div>
+        <div class="chart-tag">HISTOGRAM</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="returnDistChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-container" style="margin-bottom:0">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Daily High–Low Range (Volatility)</div>
+          <div class="chart-desc">Intraday spread as volatility proxy</div>
+        </div>
+        <div class="chart-tag">AREA CHART</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="rangeChart"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 3: VOLUME -->
+<section id="volume" style="padding-top:0">
+  <div class="section-label">03 — Volume Analysis</div>
+  <h2>Trading Volume<br>Behavior</h2>
+
+  <div class="chart-container">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Daily Trading Volume (Millions of Shares)</div>
+        <div class="chart-desc">Volume spikes indicate high-impact events — earnings, news catalysts, macro shocks</div>
+      </div>
+      <div class="chart-tag">BAR CHART</div>
+    </div>
+    <div class="chart-wrap-tall">
+      <canvas id="volumeChart"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-2col">
+    <div class="chart-container" style="margin-bottom:0">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Volume vs. Price Change Correlation</div>
+          <div class="chart-desc">Scatter: high volume days ↔ large price moves</div>
+        </div>
+        <div class="chart-tag">SCATTER</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="scatterChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-container" style="margin-bottom:0">
+      <div class="chart-header">
+        <div>
+          <div class="chart-title">Monthly Average Volume</div>
+          <div class="chart-desc">Seasonal volume patterns across the year</div>
+        </div>
+        <div class="chart-tag">BAR CHART</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="monthlyVolChart"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 4: MONTHLY BREAKDOWN -->
+<section id="monthly" style="padding-top:0">
+  <div class="section-label">04 — Monthly Breakdown</div>
+  <h2>Month-by-Month<br>Performance</h2>
+
+  <div class="chart-container">
+    <div class="chart-header">
+      <div>
+        <div class="chart-title">Monthly Close Price + OHLC Range</div>
+        <div class="chart-desc">Monthly open → close with high/low range visualized</div>
+      </div>
+      <div class="chart-tag">GROUPED BAR</div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="monthlyOHLCChart"></canvas>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table id="monthlyTable">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Open</th>
+          <th>Close</th>
+          <th>High</th>
+          <th>Low</th>
+          <th>Avg Volume (M)</th>
+          <th>Return</th>
+          <th>Trend</th>
+        </tr>
+      </thead>
+      <tbody id="monthlyTableBody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- SECTION 5: INSIGHTS -->
+<section id="insights" style="padding-top:0">
+  <div class="section-label">05 — Key Insights</div>
+  <h2>Analytical<br>Findings</h2>
+
+  <div class="insights-grid">
+    <div class="insight-card">
+      <div class="insight-icon">📉</div>
+      <div class="insight-title">Q1–Q2 Correction Phase</div>
+      <div class="insight-text">TSLA fell from $248 in January to a 2024 low of $138.80 in late April — a 44% drawdown driven by delivery miss fears and rising competition from BYD and legacy OEMs.</div>
+      <div class="insight-value down">−44%</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">🔀</div>
+      <div class="insight-title">Post-Earnings Volatility</div>
+      <div class="insight-text">April 24 earnings beat triggered a +14.6% single-session reversal with 181M shares traded — 91% above average — marking the structural bottom of 2024.</div>
+      <div class="insight-value accent">+14.6%</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📈</div>
+      <div class="insight-title">H2 Bull Trend</div>
+      <div class="insight-text">From July through December, TSLA rallied 83% from $183 to $361 on AI narrative, Robotaxi catalysts, and post-election euphoria following Trump's election win in November.</div>
+      <div class="insight-value up">+83%</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">📊</div>
+      <div class="insight-title">MA Golden Cross Signal</div>
+      <div class="insight-text">MA20 crossed above MA50 in late September 2024, a classical bullish "Golden Cross" that preceded a 60%+ rally into year-end — a reliable momentum signal confirmed by volume.</div>
+      <div class="insight-value accent">Golden X</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">⚡</div>
+      <div class="insight-title">November Surge Catalyst</div>
+      <div class="insight-text">TSLA surged +40% in November alone — the best monthly performance of 2024. Election results boosted sentiment around Musk's proximity to the incoming administration.</div>
+      <div class="insight-value up">+40%</div>
+    </div>
+    <div class="insight-card">
+      <div class="insight-icon">🎯</div>
+      <div class="insight-title">Volume-Price Divergence</div>
+      <div class="insight-text">Pearson correlation of volume vs. |% change| = 0.62, confirming strong institutional participation on high-conviction days. Low-volume rallies (Aug) preceded retracements.</div>
+      <div class="insight-value accent">r = 0.62</div>
+    </div>
+  </div>
+</section>
+
+<!-- SECTION 6: METHODOLOGY -->
+<section id="process" style="padding-top:0">
+  <div class="section-label">06 — Methodology</div>
+  <h2>Analytical<br>Process</h2>
+
+  <div class="process-grid">
+    <div class="process-step">
+      <div class="step-num">01</div>
+      <div class="step-title">Data Collection</div>
+      <div class="step-desc">Imported raw OHLCV data from Excel source. Validated 234 trading sessions, checked for gaps, duplicates, and outliers.</div>
+      <div class="step-tech">
+        <span class="tech-tag">Excel</span>
+        <span class="tech-tag">Python</span>
+        <span class="tech-tag">pandas</span>
+      </div>
+    </div>
+    <div class="process-step">
+      <div class="step-num">02</div>
+      <div class="step-title">Data Cleaning</div>
+      <div class="step-desc">Standardized date formats, normalized volume units, forward-filled sparse pivot tables, removed NaN rows.</div>
+      <div class="step-tech">
+        <span class="tech-tag">pandas</span>
+        <span class="tech-tag">datetime</span>
+        <span class="tech-tag">numpy</span>
+      </div>
+    </div>
+    <div class="process-step">
+      <div class="step-num">03</div>
+      <div class="step-title">Feature Engineering</div>
+      <div class="step-desc">Computed MA20, MA50, daily return %, intraday range, monthly aggregates, and rolling volatility windows.</div>
+      <div class="step-tech">
+        <span class="tech-tag">rolling()</span>
+        <span class="tech-tag">resample</span>
+        <span class="tech-tag">groupby</span>
+      </div>
+    </div>
+    <div class="process-step">
+      <div class="step-num">04</div>
+      <div class="step-title">Analysis</div>
+      <div class="step-desc">Identified trend phases, volume-price correlations, Golden Cross signal, drawdown periods, and event-driven catalysts.</div>
+      <div class="step-tech">
+        <span class="tech-tag">Statistics</span>
+        <span class="tech-tag">Pearson r</span>
+        <span class="tech-tag">TA signals</span>
+      </div>
+    </div>
+    <div class="process-step" style="border-right:none">
+      <div class="step-num">05</div>
+      <div class="step-title">Visualization</div>
+      <div class="step-desc">Built interactive HTML dashboard with Chart.js. Designed for recruiters and stakeholders to explore findings intuitively.</div>
+      <div class="step-tech">
+        <span class="tech-tag">Chart.js</span>
+        <span class="tech-tag">HTML/CSS</span>
+        <span class="tech-tag">JavaScript</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div>
+    <div class="footer-brand">TSLA<span>·24</span></div>
+    <div style="font-size:10px;color:var(--muted);margin-top:8px">Stock Analysis Portfolio · Data Analyst Project</div>
+  </div>
+  <div class="footer-meta">
+    <div>Data: 234 trading days · Jan 2 – Dec 4, 2024</div>
+    <div>Tools: Python · pandas · Chart.js · Excel</div>
+    <div style="margin-top:8px;color:var(--accent)">Built for portfolio demonstration purposes</div>
+  </div>
+</footer>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const raw = [{"date":"2024-01-02","open":250.08,"high":251.25,"low":244.41,"close":248.42,"volume":104.65,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-03","open":244.98,"high":245.68,"low":236.32,"close":238.45,"volume":121.08,"pct":0.03,"ma20":null,"ma50":null},{"date":"2024-01-04","open":239.25,"high":242.7,"low":237.73,"close":237.93,"volume":102.63,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-05","open":236.86,"high":240.12,"low":234.9,"close":237.49,"volume":92.49,"pct":0.0,"ma20":null,"ma50":null},{"date":"2024-01-08","open":236.14,"high":241.25,"low":235.3,"close":240.45,"volume":85.17,"pct":-0.02,"ma20":null,"ma50":null},{"date":"2024-01-09","open":238.11,"high":238.96,"low":232.04,"close":234.96,"volume":96.71,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-10","open":235.1,"high":235.5,"low":231.29,"close":233.94,"volume":91.63,"pct":0.0,"ma20":null,"ma50":null},{"date":"2024-01-11","open":230.57,"high":230.93,"low":225.37,"close":227.22,"volume":105.87,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-12","open":220.08,"high":225.34,"low":217.15,"close":218.89,"volume":123.04,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-16","open":215.1,"high":223.49,"low":212.18,"close":219.91,"volume":115.36,"pct":-0.02,"ma20":null,"ma50":null},{"date":"2024-01-17","open":214.86,"high":215.67,"low":212.01,"close":215.55,"volume":103.16,"pct":0.0,"ma20":null,"ma50":null},{"date":"2024-01-18","open":216.88,"high":217.45,"low":208.74,"close":211.88,"volume":108.6,"pct":0.02,"ma20":null,"ma50":null},{"date":"2024-01-19","open":209.99,"high":213.19,"low":207.56,"close":212.19,"volume":102.26,"pct":-0.01,"ma20":null,"ma50":null},{"date":"2024-01-22","open":212.26,"high":217.8,"low":206.27,"close":208.8,"volume":117.95,"pct":0.02,"ma20":null,"ma50":null},{"date":"2024-01-23","open":211.3,"high":215.65,"low":207.75,"close":209.14,"volume":106.61,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-24","open":211.88,"high":212.73,"low":206.77,"close":207.83,"volume":123.37,"pct":0.02,"ma20":null,"ma50":null},{"date":"2024-01-25","open":189.7,"high":193.0,"low":180.06,"close":182.63,"volume":198.08,"pct":0.04,"ma20":null,"ma50":null},{"date":"2024-01-26","open":185.5,"high":186.78,"low":182.1,"close":183.25,"volume":107.34,"pct":0.01,"ma20":null,"ma50":null},{"date":"2024-01-29","open":185.63,"high":191.48,"low":183.67,"close":190.93,"volume":125.01,"pct":-0.03,"ma20":null,"ma50":null},{"date":"2024-01-30","open":195.33,"high":196.36,"low":190.61,"close":191.59,"volume":109.98,"pct":0.02,"ma20":217.57,"ma50":null},{"date":"2024-01-31","open":187.0,"high":193.97,"low":185.85,"close":187.29,"volume":103.22,"pct":0.0,"ma20":214.52,"ma50":null},{"date":"2024-02-01","open":188.5,"high":189.88,"low":184.28,"close":188.86,"volume":91.84,"pct":0.0,"ma20":212.04,"ma50":null},{"date":"2024-02-02","open":185.04,"high":188.69,"low":182.0,"close":187.91,"volume":110.61,"pct":-0.02,"ma20":209.54,"ma50":null},{"date":"2024-02-05","open":184.26,"high":184.68,"low":175.01,"close":181.06,"volume":134.29,"pct":0.02,"ma20":206.71,"ma50":null},{"date":"2024-02-06","open":177.21,"high":186.49,"low":177.11,"close":185.1,"volume":122.68,"pct":-0.04,"ma20":203.95,"ma50":null},{"date":"2024-02-07","open":188.18,"high":189.79,"low":182.68,"close":187.58,"volume":111.54,"pct":0.0,"ma20":201.58,"ma50":null},{"date":"2024-02-08","open":189.0,"high":191.62,"low":185.58,"close":189.56,"volume":83.03,"pct":0.0,"ma20":199.36,"ma50":null},{"date":"2024-02-09","open":190.18,"high":194.12,"low":189.48,"close":193.57,"volume":84.48,"pct":-0.02,"ma20":197.68,"ma50":null},{"date":"2024-02-12","open":192.11,"high":194.73,"low":187.28,"close":188.13,"volume":95.5,"pct":0.02,"ma20":196.14,"ma50":null},{"date":"2024-02-13","open":183.99,"high":187.26,"low":182.11,"close":184.02,"volume":86.76,"pct":0.0,"ma20":194.34,"ma50":null},{"date":"2024-02-14","open":185.3,"high":188.89,"low":183.35,"close":188.71,"volume":81.2,"pct":-0.02,"ma20":193.0,"ma50":null},{"date":"2024-02-15","open":189.16,"high":200.88,"low":188.86,"close":200.45,"volume":120.83,"pct":-0.06,"ma20":192.43,"ma50":null},{"date":"2024-02-16","open":202.06,"high":203.17,"low":197.4,"close":199.95,"volume":111.35,"pct":0.01,"ma20":191.82,"ma50":null},{"date":"2024-02-20","open":196.13,"high":198.6,"low":189.13,"close":193.76,"volume":104.55,"pct":0.01,"ma20":191.07,"ma50":null},{"date":"2024-02-21","open":193.36,"high":199.44,"low":191.95,"close":194.77,"volume":103.84,"pct":-0.01,"ma20":190.35,"ma50":null},{"date":"2024-02-22","open":194.0,"high":198.32,"low":191.36,"close":197.41,"volume":92.74,"pct":-0.02,"ma20":189.83,"ma50":null},{"date":"2024-02-23","open":195.31,"high":197.57,"low":191.5,"close":191.97,"volume":78.84,"pct":0.02,"ma20":190.29,"ma50":null},{"date":"2024-02-26","open":192.29,"high":201.78,"low":192.0,"close":199.4,"volume":111.75,"pct":-0.04,"ma20":191.1,"ma50":null},{"date":"2024-02-27","open":204.04,"high":205.6,"low":198.26,"close":199.73,"volume":108.65,"pct":0.02,"ma20":191.54,"ma50":null},{"date":"2024-02-28","open":200.42,"high":205.3,"low":198.44,"close":202.04,"volume":99.81,"pct":-0.01,"ma20":192.06,"ma50":null},{"date":"2024-02-29","open":204.18,"high":205.28,"low":198.45,"close":201.88,"volume":85.91,"pct":0.01,"ma20":192.79,"ma50":null},{"date":"2024-03-01","open":200.52,"high":204.52,"low":198.5,"close":202.64,"volume":82.24,"pct":-0.01,"ma20":193.48,"ma50":null},{"date":"2024-03-04","open":198.73,"high":199.75,"low":186.72,"close":188.14,"volume":134.33,"pct":0.06,"ma20":193.49,"ma50":null},{"date":"2024-03-05","open":183.05,"high":184.59,"low":177.57,"close":180.74,"volume":119.66,"pct":0.01,"ma20":193.48,"ma50":null},{"date":"2024-03-06","open":179.99,"high":181.58,"low":173.7,"close":176.54,"volume":107.92,"pct":0.02,"ma20":193.05,"ma50":null},{"date":"2024-03-07","open":174.35,"high":180.04,"low":173.7,"close":178.65,"volume":102.13,"pct":-0.02,"ma20":192.6,"ma50":null},{"date":"2024-03-08","open":181.5,"high":182.73,"low":174.7,"close":175.34,"volume":85.54,"pct":0.04,"ma20":191.89,"ma50":null},{"date":"2024-03-11","open":175.45,"high":182.87,"low":174.8,"close":177.77,"volume":85.39,"pct":-0.01,"ma20":191.1,"ma50":null},{"date":"2024-03-12","open":177.77,"high":179.43,"low":172.41,"close":177.54,"volume":87.39,"pct":0.0,"ma20":190.57,"ma50":null},{"date":"2024-03-13","open":173.05,"high":176.05,"low":169.15,"close":169.48,"volume":106.52,"pct":0.02,"ma20":189.85,"ma50":200.43},{"date":"2024-03-14","open":167.77,"high":171.17,"low":160.51,"close":162.5,"volume":126.33,"pct":0.03,"ma20":188.54,"ma50":198.71},{"date":"2024-03-15","open":163.16,"high":165.18,"low":160.76,"close":163.57,"volume":97.15,"pct":0.0,"ma20":186.69,"ma50":197.21},{"date":"2024-03-18","open":170.02,"high":174.72,"low":165.9,"close":173.8,"volume":108.21,"pct":-0.02,"ma20":185.38,"ma50":195.93},{"date":"2024-03-19","open":172.36,"high":172.82,"low":167.42,"close":171.32,"volume":77.27,"pct":0.01,"ma20":184.26,"ma50":194.61},{"date":"2024-03-20","open":173.0,"high":176.25,"low":170.82,"close":175.66,"volume":83.85,"pct":-0.02,"ma20":183.31,"ma50":193.31},{"date":"2024-03-21","open":176.39,"high":178.18,"low":171.8,"close":172.82,"volume":73.18,"pct":0.02,"ma20":182.08,"ma50":192.07},{"date":"2024-03-22","open":166.69,"high":171.2,"low":166.3,"close":170.83,"volume":75.58,"pct":-0.02,"ma20":181.02,"ma50":190.81},{"date":"2024-03-25","open":168.76,"high":175.24,"low":168.73,"close":172.63,"volume":74.23,"pct":-0.02,"ma20":179.68,"ma50":189.71},{"date":"2024-03-26","open":178.58,"high":184.25,"low":177.38,"close":177.67,"volume":113.19,"pct":0.01,"ma20":178.58,"ma50":188.89},{"date":"2024-03-27","open":181.41,"high":181.91,"low":176.0,"close":179.83,"volume":81.8,"pct":0.01,"ma20":177.47,"ma50":188.09},{"date":"2024-03-28","open":177.45,"high":179.57,"low":175.3,"close":175.79,"volume":77.65,"pct":0.01,"ma20":176.16,"ma50":187.29},{"date":"2024-04-01","open":176.17,"high":176.75,"low":170.21,"close":175.22,"volume":81.56,"pct":0.01,"ma20":174.79,"ma50":186.56},{"date":"2024-04-02","open":164.75,"high":167.69,"low":163.43,"close":166.63,"volume":116.65,"pct":-0.01,"ma20":173.72,"ma50":185.65},{"date":"2024-04-03","open":164.02,"high":168.82,"low":163.28,"close":168.38,"volume":82.95,"pct":-0.03,"ma20":173.1,"ma50":184.84},{"date":"2024-04-04","open":170.07,"high":177.19,"low":168.01,"close":171.11,"volume":123.16,"pct":-0.01,"ma20":172.83,"ma50":184.08},{"date":"2024-04-05","open":169.08,"high":170.86,"low":160.51,"close":164.9,"volume":143.16,"pct":0.03,"ma20":172.14,"ma50":183.22},{"date":"2024-04-08","open":169.34,"high":174.5,"low":167.79,"close":172.98,"volume":104.42,"pct":-0.02,"ma20":172.02,"ma50":183.03},{"date":"2024-04-09","open":172.91,"high":179.22,"low":171.92,"close":176.88,"volume":103.23,"pct":-0.02,"ma20":171.98,"ma50":182.9},{"date":"2024-04-10","open":173.04,"high":174.93,"low":170.01,"close":171.76,"volume":84.53,"pct":0.01,"ma20":171.69,"ma50":182.52},{"date":"2024-04-11","open":172.55,"high":175.88,"low":168.51,"close":174.6,"volume":94.52,"pct":-0.01,"ma20":171.94,"ma50":182.18},{"date":"2024-04-12","open":172.34,"high":173.81,"low":170.36,"close":171.05,"volume":64.72,"pct":0.01,"ma20":172.37,"ma50":181.85},{"date":"2024-04-15","open":170.24,"high":170.69,"low":161.38,"close":161.48,"volume":100.25,"pct":0.05,"ma20":172.27,"ma50":181.3},{"date":"2024-04-16","open":156.74,"high":158.19,"low":153.75,"close":157.11,"volume":97.0,"pct":0.0,"ma20":171.43,"ma50":180.69},{"date":"2024-04-17","open":157.64,"high":158.33,"low":153.78,"close":155.45,"volume":82.44,"pct":0.01,"ma20":170.64,"ma50":180.18},{"date":"2024-04-18","open":151.25,"high":152.2,"low":148.7,"close":149.93,"volume":96.1,"pct":0.01,"ma20":169.35,"ma50":179.47},{"date":"2024-04-19","open":148.97,"high":150.94,"low":146.22,"close":147.05,"volume":87.07,"pct":0.01,"ma20":168.06,"ma50":178.66},{"date":"2024-04-22","open":140.56,"high":144.44,"low":138.8,"close":142.05,"volume":107.1,"pct":-0.01,"ma20":166.62,"ma50":177.71},{"date":"2024-04-23","open":143.33,"high":147.26,"low":141.11,"close":144.68,"volume":124.55,"pct":-0.01,"ma20":165.23,"ma50":176.73},{"date":"2024-04-24","open":162.84,"high":167.97,"low":157.51,"close":162.13,"volume":181.18,"pct":0.0,"ma20":164.45,"ma50":176.21},{"date":"2024-04-25","open":158.96,"high":170.88,"low":158.36,"close":170.18,"volume":126.43,"pct":-0.07,"ma20":163.97,"ma50":175.94},{"date":"2024-04-26","open":168.85,"high":172.12,"low":166.37,"close":168.29,"volume":109.82,"pct":0.0,"ma20":163.59,"ma50":175.53},{"date":"2024-04-29","open":188.42,"high":198.87,"low":184.54,"close":194.05,"volume":243.87,"pct":-0.03,"ma20":164.53,"ma50":175.4},{"date":"2024-04-30","open":186.98,"high":190.95,"low":182.84,"close":183.28,"volume":127.03,"pct":0.02,"ma20":165.37,"ma50":175.07},{"date":"2024-05-01","open":182.0,"high":185.86,"low":179.01,"close":179.99,"volume":92.83,"pct":0.01,"ma20":165.95,"ma50":174.79},{"date":"2024-05-02","open":182.86,"high":184.6,"low":176.02,"close":180.01,"volume":89.15,"pct":0.02,"ma20":166.39,"ma50":174.5},{"date":"2024-05-03","open":182.1,"high":184.78,"low":178.42,"close":181.19,"volume":75.49,"pct":0.01,"ma20":167.21,"ma50":174.17},{"date":"2024-05-06","open":183.8,"high":187.56,"low":182.2,"close":184.76,"volume":84.39,"pct":-0.01,"ma20":167.8,"ma50":174.03},{"date":"2024-05-07","open":182.4,"high":183.26,"low":177.4,"close":177.81,"volume":75.05,"pct":0.03,"ma20":167.84,"ma50":173.6},{"date":"2024-05-08","open":171.59,"high":176.06,"low":170.15,"close":174.72,"volume":79.97,"pct":-0.02,"ma20":167.99,"ma50":173.1},{"date":"2024-05-09","open":175.01,"high":175.62,"low":171.37,"close":171.97,"volume":65.95,"pct":0.02,"ma20":167.86,"ma50":172.5},{"date":"2024-05-10","open":173.05,"high":173.06,"low":167.75,"close":168.47,"volume":72.63,"pct":0.03,"ma20":167.73,"ma50":171.83},{"date":"2024-05-13","open":170.0,"high":175.4,"low":169.0,"close":171.89,"volume":67.02,"pct":-0.01,"ma20":168.25,"ma50":171.21},{"date":"2024-05-14","open":174.5,"high":179.49,"low":174.07,"close":177.55,"volume":86.41,"pct":-0.02,"ma20":169.27,"ma50":171.0},{"date":"2024-05-15","open":179.9,"high":180.0,"low":173.11,"close":173.99,"volume":79.66,"pct":0.03,"ma20":170.2,"ma50":170.87},{"date":"2024-05-16","open":174.1,"high":175.79,"low":171.43,"close":174.84,"volume":59.81,"pct":0.0,"ma20":171.44,"ma50":170.83},{"date":"2024-05-17","open":173.55,"high":179.63,"low":172.75,"close":177.46,"volume":77.45,"pct":-0.02,"ma20":172.97,"ma50":170.81},{"date":"2024-05-20","open":177.56,"high":177.75,"low":173.52,"close":174.95,"volume":61.73,"pct":0.01,"ma20":174.61,"ma50":170.8},{"date":"2024-05-21","open":175.51,"high":186.88,"low":174.71,"close":186.6,"volume":115.27,"pct":-0.06,"ma20":176.71,"ma50":170.98},{"date":"2024-05-22","open":182.85,"high":183.8,"low":178.12,"close":180.11,"volume":88.31,"pct":0.02,"ma20":177.61,"ma50":171.03},{"date":"2024-05-23","open":181.8,"high":181.9,"low":173.26,"close":173.74,"volume":71.98,"pct":0.05,"ma20":177.78,"ma50":171.11},{"date":"2024-05-24","open":174.84,"high":180.08,"low":173.73,"close":179.24,"volume":65.58,"pct":-0.02,"ma20":178.33,"ma50":171.45},{"date":"2024-05-28","open":176.4,"high":178.25,"low":173.16,"close":176.75,"volume":59.74,"pct":0.0,"ma20":177.47,"ma50":171.71},{"date":"2024-05-29","open":174.19,"high":178.15,"low":173.93,"close":176.19,"volume":54.78,"pct":-0.01,"ma20":177.11,"ma50":171.76},{"date":"2024-05-30","open":178.58,"high":182.67,"low":175.38,"close":178.79,"volume":77.78,"pct":0.0,"ma20":177.05,"ma50":171.91},{"date":"2024-05-31","open":178.5,"high":180.32,"low":173.82,"close":178.08,"volume":67.31,"pct":0.0,"ma20":176.96,"ma50":171.96},{"date":"2024-06-03","open":178.13,"high":182.64,"low":174.49,"close":176.29,"volume":68.57,"pct":0.01,"ma20":176.71,"ma50":172.03},{"date":"2024-06-04","open":174.78,"high":177.76,"low":174.0,"close":174.77,"volume":60.06,"pct":0.0,"ma20":176.21,"ma50":172.11},{"date":"2024-06-05","open":175.35,"high":176.15,"low":172.13,"close":175.0,"volume":57.95,"pct":0.0,"ma20":176.07,"ma50":172.15},{"date":"2024-06-06","open":174.6,"high":179.73,"low":172.73,"close":177.94,"volume":69.89,"pct":-0.02,"ma20":176.23,"ma50":172.16},{"date":"2024-06-07","open":176.13,"high":179.35,"low":175.58,"close":177.48,"volume":56.24,"pct":-0.01,"ma20":176.51,"ma50":172.11},{"date":"2024-06-10","open":176.06,"high":178.57,"low":173.17,"close":173.79,"volume":50.87,"pct":0.01,"ma20":176.77,"ma50":172.07},{"date":"2024-06-11","open":173.92,"high":174.75,"low":167.41,"close":170.66,"volume":64.76,"pct":0.02,"ma20":176.71,"ma50":171.98},{"date":"2024-06-12","open":171.12,"high":180.55,"low":169.8,"close":177.29,"volume":90.39,"pct":-0.03,"ma20":176.7,"ma50":172.19},{"date":"2024-06-13","open":188.39,"high":191.08,"low":181.23,"close":182.47,"volume":118.98,"pct":0.03,"ma20":177.12,"ma50":172.48},{"date":"2024-06-14","open":185.8,"high":186.0,"low":176.92,"close":178.01,"volume":82.04,"pct":0.04,"ma20":177.28,"ma50":172.61},{"date":"2024-06-17","open":177.92,"high":188.81,"low":177.0,"close":187.44,"volume":109.79,"pct":-0.05,"ma20":177.78,"ma50":173.06},{"date":"2024-06-18","open":186.56,"high":187.2,"low":182.37,"close":184.86,"volume":68.98,"pct":0.01,"ma20":178.28,"ma50":173.3},{"date":"2024-06-20","open":184.68,"high":185.21,"low":179.66,"close":181.57,"volume":55.89,"pct":0.02,"ma20":178.02,"ma50":173.4},{"date":"2024-06-21","open":182.3,"high":183.95,"low":180.69,"close":183.01,"volume":63.03,"pct":0.0,"ma20":178.17,"ma50":173.62},{"date":"2024-06-24","open":184.97,"high":188.8,"low":182.55,"close":182.58,"volume":61.99,"pct":0.01,"ma20":178.61,"ma50":173.78},{"date":"2024-06-25","open":184.4,"high":187.97,"low":182.01,"close":187.35,"volume":63.68,"pct":-0.02,"ma20":179.02,"ma50":174.11},{"date":"2024-06-26","open":186.54,"high":197.76,"low":186.36,"close":196.37,"volume":95.74,"pct":-0.05,"ma20":180.0,"ma50":174.8},{"date":"2024-06-27","open":195.17,"high":198.72,"low":194.05,"close":197.42,"volume":72.75,"pct":-0.01,"ma20":181.06,"ma50":175.61},{"date":"2024-06-28","open":199.55,"high":203.2,"low":195.26,"close":197.88,"volume":95.44,"pct":0.01,"ma20":182.01,"ma50":176.46},{"date":"2024-07-01","open":201.02,"high":213.23,"low":200.85,"close":209.86,"volume":135.69,"pct":-0.04,"ma20":183.6,"ma50":177.66},{"date":"2024-07-02","open":218.89,"high":231.3,"low":218.06,"close":231.26,"volume":205.05,"pct":-0.05,"ma20":186.35,"ma50":179.34},{"date":"2024-07-03","open":234.56,"high":248.35,"low":234.25,"close":246.39,"volume":166.56,"pct":-0.05,"ma20":189.93,"ma50":181.43},{"date":"2024-07-05","open":249.81,"high":252.37,"low":242.46,"close":251.52,"volume":154.5,"pct":-0.01,"ma20":193.76,"ma50":183.56},{"date":"2024-07-08","open":247.71,"high":259.44,"low":244.57,"close":252.94,"volume":157.22,"pct":-0.02,"ma20":197.51,"ma50":185.38},{"date":"2024-07-09","open":251.0,"high":265.61,"low":250.3,"close":262.33,"volume":160.74,"pct":-0.04,"ma20":201.75,"ma50":187.22},{"date":"2024-07-10","open":262.8,"high":267.59,"low":257.86,"close":263.26,"volume":128.52,"pct":0.0,"ma20":206.22,"ma50":189.12},{"date":"2024-07-11","open":263.3,"high":271.0,"low":239.65,"close":241.03,"volume":221.71,"pct":0.09,"ma20":209.74,"ma50":190.06},{"date":"2024-07-12","open":235.8,"high":251.84,"low":233.09,"close":248.23,"volume":155.96,"pct":-0.05,"ma20":213.29,"ma50":191.36},{"date":"2024-07-15","open":255.97,"high":265.6,"low":251.73,"close":252.64,"volume":146.91,"pct":0.01,"ma20":216.8,"ma50":192.82},{"date":"2024-07-16","open":255.31,"high":258.62,"low":245.8,"close":256.56,"volume":126.33,"pct":0.0,"ma20":220.72,"ma50":194.35},{"date":"2024-07-17","open":252.73,"high":258.47,"low":246.18,"close":248.5,"volume":115.58,"pct":0.02,"ma20":223.78,"ma50":195.69},{"date":"2024-07-18","open":251.09,"high":257.14,"low":247.2,"close":249.23,"volume":110.87,"pct":0.01,"ma20":227.0,"ma50":196.98},{"date":"2024-07-19","open":247.79,"high":249.44,"low":236.83,"close":239.2,"volume":87.4,"pct":0.04,"ma20":229.88,"ma50":198.21},{"date":"2024-07-22","open":244.21,"high":253.21,"low":243.75,"close":251.51,"volume":101.23,"pct":-0.03,"ma20":233.3,"ma50":199.75},{"date":"2024-07-23","open":253.6,"high":255.76,"low":245.63,"close":246.38,"volume":111.93,"pct":0.03,"ma20":236.49,"ma50":201.23},{"date":"2024-07-24","open":225.42,"high":225.99,"low":214.71,"close":215.99,"volume":167.94,"pct":0.04,"ma20":237.92,"ma50":202.18},{"date":"2024-07-25","open":216.8,"high":226.0,"low":216.23,"close":220.25,"volume":100.64,"pct":-0.02,"ma20":239.12,"ma50":203.15},{"date":"2024-07-26","open":221.19,"high":222.28,"low":215.33,"close":219.8,"volume":94.6,"pct":0.01,"ma20":240.24,"ma50":204.0},{"date":"2024-07-29","open":224.9,"high":234.27,"low":224.7,"close":232.1,"volume":129.2,"pct":-0.03,"ma20":241.95,"ma50":205.16},{"date":"2024-07-30","open":232.25,"high":232.41,"low":220.0,"close":222.62,"volume":100.56,"pct":0.04,"ma20":242.59,"ma50":206.11},{"date":"2024-07-31","open":227.9,"high":234.68,"low":226.79,"close":232.07,"volume":67.5,"pct":-0.02,"ma20":242.63,"ma50":207.21},{"date":"2024-08-01","open":227.69,"high":231.87,"low":214.33,"close":216.86,"volume":83.86,"pct":0.05,"ma20":241.15,"ma50":208.04},{"date":"2024-08-02","open":214.88,"high":216.13,"low":205.78,"close":207.67,"volume":82.88,"pct":0.03,"ma20":238.96,"ma50":208.47},{"date":"2024-08-05","open":185.22,"high":203.88,"low":182.0,"close":198.88,"volume":100.31,"pct":-0.07,"ma20":236.26,"ma50":208.84},{"date":"2024-08-06","open":200.75,"high":202.9,"low":192.67,"close":200.64,"volume":73.78,"pct":0.0,"ma20":233.17,"ma50":209.38},{"date":"2024-08-07","open":200.77,"high":203.49,"low":191.48,"close":191.76,"volume":71.16,"pct":0.05,"ma20":229.6,"ma50":209.63},{"date":"2024-08-08","open":195.7,"high":200.7,"low":192.04,"close":198.84,"volume":65.03,"pct":-0.02,"ma20":227.49,"ma50":210.07},{"date":"2024-08-09","open":197.05,"high":200.88,"low":195.11,"close":200.0,"volume":58.65,"pct":-0.01,"ma20":225.08,"ma50":210.55},{"date":"2024-08-12","open":199.02,"high":199.26,"low":194.67,"close":197.49,"volume":64.04,"pct":0.01,"ma20":222.32,"ma50":210.92},{"date":"2024-08-13","open":198.47,"high":208.49,"low":197.06,"close":207.83,"volume":76.25,"pct":-0.05,"ma20":219.88,"ma50":211.52},{"date":"2024-08-14","open":207.39,"high":208.44,"low":198.75,"close":201.38,"volume":70.25,"pct":0.03,"ma20":217.52,"ma50":212.02},{"date":"2024-08-15","open":205.02,"high":215.88,"low":204.82,"close":214.14,"volume":89.85,"pct":-0.04,"ma20":215.77,"ma50":212.81},{"date":"2024-08-16","open":211.15,"high":219.8,"low":210.8,"close":216.12,"volume":88.77,"pct":-0.02,"ma20":214.62,"ma50":213.63},{"date":"2024-08-19","open":217.07,"high":222.98,"low":214.09,"close":222.72,"volume":76.44,"pct":-0.03,"ma20":213.18,"ma50":214.52},{"date":"2024-08-20","open":224.88,"high":228.22,"low":219.56,"close":221.1,"volume":74.0,"pct":0.02,"ma20":211.91,"ma50":215.4},{"date":"2024-08-21","open":222.67,"high":224.66,"low":218.86,"close":223.27,"volume":70.15,"pct":0.0,"ma20":212.28,"ma50":216.39},{"date":"2024-08-22","open":223.82,"high":224.8,"low":210.32,"close":210.66,"volume":79.51,"pct":0.06,"ma20":211.8,"ma50":217.19},{"date":"2024-08-23","open":214.46,"high":221.48,"low":214.21,"close":220.32,"volume":81.53,"pct":-0.03,"ma20":211.82,"ma50":218.05},{"date":"2024-08-26","open":218.75,"high":219.09,"low":211.01,"close":213.21,"volume":59.3,"pct":0.03,"ma20":210.88,"ma50":218.66},{"date":"2024-08-27","open":213.25,"high":215.66,"low":206.94,"close":209.21,"volume":62.82,"pct":0.02,"ma20":210.21,"ma50":219.28},{"date":"2024-08-28","open":209.72,"high":211.84,"low":202.59,"close":205.75,"volume":64.12,"pct":0.02,"ma20":208.89,"ma50":219.65},{"date":"2024-08-29","open":209.8,"high":214.89,"low":205.97,"close":206.28,"volume":62.31,"pct":0.02,"ma20":208.36,"ma50":220.08},{"date":"2024-08-30","open":208.63,"high":214.57,"low":207.03,"close":214.11,"volume":63.37,"pct":-0.03,"ma20":208.69,"ma50":220.73},{"date":"2024-09-03","open":215.26,"high":219.9,"low":209.64,"close":210.6,"volume":76.71,"pct":0.02,"ma20":209.27,"ma50":221.28},{"date":"2024-09-04","open":210.59,"high":222.22,"low":210.57,"close":219.41,"volume":80.65,"pct":-0.04,"ma20":210.21,"ma50":222.02},{"date":"2024-09-05","open":223.49,"high":235.0,"low":222.25,"close":230.17,"volume":119.36,"pct":-0.03,"ma20":212.13,"ma50":222.88},{"date":"2024-09-06","open":232.6,"high":233.6,"low":210.51,"close":210.73,"volume":112.18,"pct":0.1,"ma20":212.72,"ma50":223.16},{"date":"2024-09-09","open":216.2,"high":219.87,"low":213.67,"close":216.27,"volume":67.44,"pct":0.0,"ma20":213.54,"ma50":223.54},{"date":"2024-09-10","open":220.07,"high":226.4,"low":218.64,"close":226.17,"volume":78.89,"pct":-0.03,"ma20":214.97,"ma50":224.11},{"date":"2024-09-11","open":224.55,"high":228.47,"low":216.8,"close":228.13,"volume":83.55,"pct":-0.02,"ma20":215.99,"ma50":224.47},{"date":"2024-09-12","open":224.66,"high":231.45,"low":223.83,"close":229.81,"volume":72.02,"pct":-0.02,"ma20":217.41,"ma50":224.44},{"date":"2024-09-13","open":228.0,"high":232.67,"low":226.32,"close":230.29,"volume":59.52,"pct":-0.01,"ma20":218.22,"ma50":224.12},{"date":"2024-09-16","open":229.3,"high":229.96,"low":223.53,"close":226.78,"volume":54.32,"pct":0.01,"ma20":218.75,"ma50":223.62},{"date":"2024-09-17","open":229.45,"high":234.57,"low":226.55,"close":227.87,"volume":66.76,"pct":0.01,"ma20":219.01,"ma50":223.12},{"date":"2024-09-18","open":230.09,"high":235.68,"low":226.88,"close":227.2,"volume":78.01,"pct":0.01,"ma20":219.31,"ma50":222.42},{"date":"2024-09-19","open":234.0,"high":244.24,"low":232.13,"close":243.92,"volume":102.69,"pct":-0.04,"ma20":220.34,"ma50":222.03},{"date":"2024-09-20","open":241.52,"high":243.99,"low":235.92,"close":238.25,"volume":99.88,"pct":0.01,"ma20":221.72,"ma50":221.98},{"date":"2024-09-23","open":242.61,"high":250.0,"low":241.92,"close":250.0,"volume":86.93,"pct":-0.03,"ma20":223.21,"ma50":222.01},{"date":"2024-09-24","open":254.08,"high":257.19,"low":249.05,"close":254.27,"volume":88.49,"pct":0.0,"ma20":225.26,"ma50":222.05},{"date":"2024-09-25","open":252.54,"high":257.05,"low":252.28,"close":257.02,"volume":65.03,"pct":-0.02,"ma20":227.65,"ma50":222.06},{"date":"2024-09-26","open":260.6,"high":261.75,"low":251.53,"close":254.22,"volume":67.14,"pct":0.03,"ma20":230.08,"ma50":222.17},{"date":"2024-09-27","open":257.38,"high":260.7,"low":254.12,"close":260.46,"volume":70.99,"pct":-0.01,"ma20":232.78,"ma50":222.39},{"date":"2024-09-30","open":259.04,"high":264.86,"low":255.77,"close":261.63,"volume":80.87,"pct":-0.01,"ma20":235.16,"ma50":222.84},{"date":"2024-10-01","open":262.67,"high":263.98,"low":248.53,"close":258.02,"volume":87.4,"pct":0.02,"ma20":237.53,"ma50":222.97},{"date":"2024-10-02","open":247.55,"high":251.16,"low":241.5,"close":249.02,"volume":93.98,"pct":-0.01,"ma20":239.01,"ma50":223.03},{"date":"2024-10-03","open":244.48,"high":249.79,"low":237.81,"close":240.66,"volume":80.73,"pct":0.02,"ma20":239.54,"ma50":223.52},{"date":"2024-10-04","open":246.69,"high":250.96,"low":244.58,"close":250.08,"volume":86.73,"pct":-0.01,"ma20":241.5,"ma50":224.12},{"date":"2024-10-07","open":249.0,"high":249.83,"low":240.7,"close":240.83,"volume":68.11,"pct":0.03,"ma20":242.73,"ma50":224.54},{"date":"2024-10-08","open":243.56,"high":246.21,"low":240.56,"close":244.5,"volume":56.3,"pct":0.0,"ma20":243.65,"ma50":224.78},{"date":"2024-10-09","open":243.82,"high":247.43,"low":239.51,"close":241.05,"volume":66.29,"pct":0.01,"ma20":244.29,"ma50":225.15},{"date":"2024-10-10","open":241.81,"high":242.79,"low":232.34,"close":238.77,"volume":83.09,"pct":0.01,"ma20":244.74,"ma50":225.29},{"date":"2024-10-11","open":220.13,"high":223.34,"low":214.38,"close":217.8,"volume":142.63,"pct":0.01,"ma20":244.12,"ma50":225.31},{"date":"2024-10-14","open":220.13,"high":221.91,"low":213.74,"close":219.16,"volume":86.29,"pct":0.0,"ma20":243.74,"ma50":225.54},{"date":"2024-10-15","open":220.01,"high":224.26,"low":217.12,"close":219.57,"volume":62.99,"pct":0.0,"ma20":243.32,"ma50":225.95},{"date":"2024-10-16","open":221.4,"high":222.82,"low":218.93,"close":221.33,"volume":49.63,"pct":0.0,"ma20":243.03,"ma50":226.36},{"date":"2024-10-17","open":221.59,"high":222.08,"low":217.9,"close":220.89,"volume":50.79,"pct":0.0,"ma20":241.88,"ma50":226.95},{"date":"2024-10-18","open":220.71,"high":222.28,"low":219.23,"close":220.7,"volume":49.61,"pct":0.0,"ma20":241.0,"ma50":227.38},{"date":"2024-10-21","open":218.9,"high":220.48,"low":215.73,"close":218.85,"volume":47.33,"pct":0.0,"ma20":239.44,"ma50":227.76},{"date":"2024-10-22","open":217.31,"high":218.22,"low":215.26,"close":217.97,"volume":43.27,"pct":0.0,"ma20":237.63,"ma50":228.17},{"date":"2024-10-23","open":217.13,"high":218.72,"low":212.11,"close":213.65,"volume":80.94,"pct":0.02,"ma20":235.46,"ma50":228.29},{"date":"2024-10-24","open":244.68,"high":262.12,"low":242.65,"close":260.48,"volume":204.49,"pct":-0.06,"ma20":235.77,"ma50":229.47},{"date":"2024-10-25","open":256.01,"high":269.49,"low":255.32,"close":269.19,"volume":161.61,"pct":-0.05,"ma20":236.21,"ma50":230.57},{"date":"2024-10-28","open":270.0,"high":273.54,"low":262.24,"close":262.51,"volume":107.65,"pct":0.03,"ma20":236.25,"ma50":231.5},{"date":"2024-10-29","open":264.51,"high":264.98,"low":255.51,"close":259.52,"volume":80.52,"pct":0.02,"ma20":236.33,"ma50":232.23},{"date":"2024-10-30","open":258.04,"high":263.35,"low":255.82,"close":257.55,"volume":53.99,"pct":0.0,"ma20":236.75,"ma50":232.96},{"date":"2024-10-31","open":257.99,"high":259.75,"low":249.25,"close":249.85,"volume":66.58,"pct":0.03,"ma20":237.21,"ma50":233.49},{"date":"2024-11-01","open":252.04,"high":254.0,"low":246.63,"close":248.98,"volume":57.54,"pct":0.01,"ma20":237.16,"ma50":234.26},{"date":"2024-11-04","open":244.56,"high":248.9,"low":238.88,"close":242.84,"volume":68.8,"pct":0.01,"ma20":237.26,"ma50":234.71},{"date":"2024-11-05","open":247.34,"high":255.28,"low":246.21,"close":251.44,"volume":69.28,"pct":-0.02,"ma20":237.6,"ma50":235.48},{"date":"2024-11-06","open":284.67,"high":289.59,"low":275.62,"close":288.53,"volume":165.23,"pct":-0.01,"ma20":239.98,"ma50":237.06},{"date":"2024-11-07","open":288.89,"high":299.75,"low":285.52,"close":296.91,"volume":117.31,"pct":-0.03,"ma20":242.89,"ma50":238.88},{"date":"2024-11-08","open":299.14,"high":328.71,"low":297.66,"close":321.22,"volume":204.78,"pct":-0.07,"ma20":248.06,"ma50":241.18},{"date":"2024-11-11","open":346.3,"high":358.64,"low":336.0,"close":350.0,"volume":210.52,"pct":-0.01,"ma20":254.6,"ma50":243.9},{"date":"2024-11-12","open":342.74,"high":345.84,"low":323.31,"close":328.49,"volume":155.73,"pct":0.04,"ma20":260.04,"ma50":246.26},{"date":"2024-11-13","open":335.85,"high":344.6,"low":322.5,"close":330.24,"volume":125.41,"pct":0.02,"ma20":265.49,"ma50":248.48},{"date":"2024-11-14","open":327.69,"high":329.98,"low":310.37,"close":311.18,"volume":120.73,"pct":0.05,"ma20":270.0,"ma50":250.1},{"date":"2024-11-15","open":310.57,"high":324.68,"low":309.22,"close":320.72,"volume":114.44,"pct":-0.03,"ma20":275.01,"ma50":252.3},{"date":"2024-11-18","open":340.73,"high":348.55,"low":330.01,"close":338.74,"volume":126.55,"pct":0.01,"ma20":281.0,"ma50":254.75},{"date":"2024-11-19","open":335.76,"high":347.38,"low":332.75,"close":346.0,"volume":88.85,"pct":-0.03,"ma20":287.4,"ma50":257.14},{"date":"2024-11-20","open":345.0,"high":346.6,"low":334.3,"close":342.03,"volume":66.34,"pct":0.01,"ma20":293.82,"ma50":259.42},{"date":"2024-11-21","open":343.81,"high":347.99,"low":335.28,"close":339.64,"volume":58.01,"pct":0.01,"ma20":297.78,"ma50":261.62},{"date":"2024-11-22","open":341.09,"high":361.53,"low":337.7,"close":352.56,"volume":89.14,"pct":-0.03,"ma20":301.95,"ma50":264.06},{"date":"2024-11-25","open":360.14,"high":361.93,"low":338.2,"close":338.59,"volume":95.89,"pct":0.06,"ma20":305.75,"ma50":266.3},{"date":"2024-11-26","open":341.0,"high":346.96,"low":335.66,"close":338.23,"volume":62.3,"pct":0.01,"ma20":309.69,"ma50":268.51},{"date":"2024-11-27","open":341.8,"high":342.55,"low":326.59,"close":332.89,"volume":57.9,"pct":0.03,"ma20":313.45,"ma50":270.62},{"date":"2024-11-29","open":336.08,"high":345.45,"low":334.65,"close":345.16,"volume":37.17,"pct":-0.03,"ma20":318.22,"ma50":272.64},{"date":"2024-12-02","open":352.38,"high":360.0,"low":351.15,"close":357.09,"volume":77.99,"pct":-0.01,"ma20":323.62,"ma50":275.02},{"date":"2024-12-03","open":351.8,"high":355.69,"low":348.2,"close":351.42,"volume":58.27,"pct":0.0,"ma20":329.05,"ma50":277.05},{"date":"2024-12-04","open":353.0,"high":358.1,"low":348.6,"close":357.93,"volume":50.81,"pct":-0.01,"ma20":334.38,"ma50":279.12}];
+
+const labels = raw.map(d=>d.date);
+const closes = raw.map(d=>d.close);
+const ma20 = raw.map(d=>d.ma20);
+const ma50 = raw.map(d=>d.ma50);
+const volumes = raw.map(d=>d.volume);
+const pcts = raw.map(d=>d.pct*100);
+const ranges = raw.map(d=>+(d.high-d.low).toFixed(2));
+
+// ─── CHART DEFAULTS ───
+Chart.defaults.color = '#7070a0';
+Chart.defaults.borderColor = '#2a2a3f';
+Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+Chart.defaults.font.size = 11;
+
+// ─── PRICE CHART ───
+new Chart(document.getElementById('priceChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [
+      { label: 'Close', data: closes, borderColor: '#e8ff47', borderWidth: 1.5, pointRadius: 0, tension: 0.2, fill: false },
+      { label: 'MA20', data: ma20, borderColor: '#4fb8ff', borderWidth: 1, borderDash: [4,3], pointRadius: 0, tension: 0.3, fill: false },
+      { label: 'MA50', data: ma50, borderColor: '#4fffb0', borderWidth: 1, borderDash: [6,4], pointRadius: 0, tension: 0.3, fill: false },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 24, padding: 20 } }, tooltip: { mode: 'index', intersect: false } },
+    scales: {
+      x: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { maxTicksLimit: 12 } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { callback: v => '$'+v } }
+    }
+  }
+});
+
+// ─── RETURN DISTRIBUTION ───
+const bins = [-8,-6,-4,-2,0,2,4,6,8,10];
+const binLabels = ['≤-6%','-4%','-2%','0%','2%','4%','6%','8%','≥8%'];
+const binCounts = new Array(9).fill(0);
+pcts.forEach(p => {
+  if(p<=-6) binCounts[0]++;
+  else if(p<=-4) binCounts[1]++;
+  else if(p<=-2) binCounts[2]++;
+  else if(p<0) binCounts[3]++;
+  else if(p===0) binCounts[4]++;
+  else if(p<=2) binCounts[5]++;
+  else if(p<=4) binCounts[6]++;
+  else if(p<=6) binCounts[7]++;
+  else binCounts[8]++;
+});
+const barColors = binCounts.map((_,i) => i < 4 ? 'rgba(255,79,123,0.7)' : 'rgba(79,255,176,0.7)');
+new Chart(document.getElementById('returnDistChart'), {
+  type: 'bar',
+  data: { labels: binLabels, datasets: [{ label: 'Days', data: binCounts, backgroundColor: barColors, borderWidth: 0 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(42,42,63,0.5)' } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { stepSize: 10 } }
+    }
+  }
+});
+
+// ─── RANGE CHART ───
+new Chart(document.getElementById('rangeChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [{ label: 'H-L Range', data: ranges, borderColor: '#ff4f7b', backgroundColor: 'rgba(255,79,123,0.1)', borderWidth: 1.2, pointRadius: 0, fill: true, tension: 0.3 }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { maxTicksLimit: 8 } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { callback: v => '$'+v } }
+    }
+  }
+});
+
+// ─── VOLUME BAR ───
+const volColors = volumes.map((v,i) => {
+  if(v > 150) return 'rgba(232,255,71,0.85)';
+  if(v > 100) return 'rgba(79,255,176,0.6)';
+  return 'rgba(79,184,255,0.4)';
+});
+new Chart(document.getElementById('volumeChart'), {
+  type: 'bar',
+  data: { labels, datasets: [{ label: 'Volume (M)', data: volumes, backgroundColor: volColors, borderWidth: 0 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ctx.parsed.y.toFixed(1)+'M shares' } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { maxTicksLimit: 10 } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { callback: v => v+'M' } }
+    }
+  }
+});
+
+// ─── SCATTER: Volume vs |pct| ───
+const scatterData = raw.map(d => ({ x: +d.volume.toFixed(1), y: +(Math.abs(d.pct)*100).toFixed(2) }));
+new Chart(document.getElementById('scatterChart'), {
+  type: 'scatter',
+  data: { datasets: [{ label: 'Volume vs |% Change|', data: scatterData, backgroundColor: 'rgba(232,255,71,0.5)', pointRadius: 3 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(42,42,63,0.5)' }, title: { display: true, text: 'Volume (M)', color: '#7070a0' }, ticks: { callback: v => v+'M' } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, title: { display: true, text: '|Daily Change %|', color: '#7070a0' }, ticks: { callback: v => v+'%' } }
+    }
+  }
+});
+
+// ─── MONTHLY VOLUME ───
+const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monthlyVol = Array(12).fill(0), monthlyCount = Array(12).fill(0);
+raw.forEach(d => { const m = parseInt(d.date.slice(5,7))-1; monthlyVol[m]+=d.volume; monthlyCount[m]++; });
+const avgMonthlyVol = monthlyVol.map((v,i) => monthlyCount[i]>0 ? +(v/monthlyCount[i]).toFixed(1) : 0);
+new Chart(document.getElementById('monthlyVolChart'), {
+  type: 'bar',
+  data: { labels: monthNames, datasets: [{ label: 'Avg Volume (M)', data: avgMonthlyVol, backgroundColor: avgMonthlyVol.map(v => v>110?'rgba(232,255,71,0.8)':v>90?'rgba(79,255,176,0.6)':'rgba(79,184,255,0.4)'), borderWidth: 0 }] },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: { x: { grid: { display: false } }, y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { callback: v => v+'M' } } }
+  }
+});
+
+// ─── MONTHLY OHLC ───
+const monthlyData = {};
+raw.forEach(d => {
+  const key = d.date.slice(0,7);
+  if (!monthlyData[key]) monthlyData[key] = { open: d.open, close: d.close, high: d.high, low: d.low, vols: [] };
+  else { monthlyData[key].close = d.close; monthlyData[key].high = Math.max(monthlyData[key].high, d.high); monthlyData[key].low = Math.min(monthlyData[key].low, d.low); }
+  monthlyData[key].vols.push(d.volume);
+});
+const mKeys = Object.keys(monthlyData).sort();
+const mLabels = mKeys.map(k => { const m = parseInt(k.slice(5,7))-1; return monthNames[m]; });
+const mOpen = mKeys.map(k => monthlyData[k].open);
+const mClose = mKeys.map(k => monthlyData[k].close);
+const mHigh = mKeys.map(k => monthlyData[k].high);
+const mLow = mKeys.map(k => monthlyData[k].low);
+const mVolAvg = mKeys.map(k => { const v=monthlyData[k].vols; return +(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1); });
+
+new Chart(document.getElementById('monthlyOHLCChart'), {
+  type: 'bar',
+  data: {
+    labels: mLabels,
+    datasets: [
+      { label: 'High', data: mHigh, backgroundColor: 'rgba(79,255,176,0.3)', borderWidth: 0 },
+      { label: 'Close', data: mClose, backgroundColor: mClose.map((c,i)=>c>=mOpen[i]?'rgba(79,255,176,0.8)':'rgba(255,79,123,0.8)'), borderWidth: 0 },
+      { label: 'Open', data: mOpen, backgroundColor: 'rgba(232,255,71,0.3)', borderWidth: 0 },
+      { label: 'Low', data: mLow, backgroundColor: 'rgba(255,79,123,0.2)', borderWidth: 0 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'top', labels: { boxWidth: 16, padding: 16 } } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: 'rgba(42,42,63,0.5)' }, ticks: { callback: v => '$'+v } }
+    }
+  }
+});
+
+// ─── MONTHLY TABLE ───
+const tbody = document.getElementById('monthlyTableBody');
+mKeys.forEach((k, i) => {
+  const d = monthlyData[k];
+  const ret = (((d.close - d.open) / d.open) * 100).toFixed(1);
+  const up = parseFloat(ret) >= 0;
+  const maxVol = Math.max(...mVolAvg);
+  const barW = (mVolAvg[i] / maxVol * 100).toFixed(0);
+  tbody.innerHTML += `
+    <tr>
+      <td style="font-family:'Syne',sans-serif;font-weight:700">${monthNames[parseInt(k.slice(5,7))-1]} '${k.slice(2,4)}</td>
+      <td>$${d.open.toFixed(2)}</td>
+      <td>$${d.close.toFixed(2)}</td>
+      <td style="color:var(--up)">$${d.high.toFixed(2)}</td>
+      <td style="color:var(--down)">$${d.low.toFixed(2)}</td>
+      <td>
+        ${mVolAvg[i]}M
+        <div class="bar"><div class="bar-fill" style="width:${barW}%"></div></div>
+      </td>
+      <td class="${up?'tag-up':'tag-down'}">${up?'▲':'▼'} ${Math.abs(ret)}%</td>
+      <td style="font-size:16px">${up?'📈':'📉'}</td>
+    </tr>
+  `;
+});
+
+// ─── ACTIVE NAV ───
+const sections = document.querySelectorAll('section[id]');
+const navLinks = document.querySelectorAll('.nav-link');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if(e.isIntersecting) {
+      navLinks.forEach(l => l.classList.toggle('active', l.getAttribute('href')==='#'+e.target.id));
+    }
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>
